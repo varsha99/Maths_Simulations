@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoSurveyor — IB MYP Geometry Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060b14;
+    --bg2: #0d1520;
+    --bg3: #111d2e;
+    --card: #0f1e30;
+    --card2: #152436;
+    --border: #1e3a52;
+    --accent: #00c8ff;
+    --accent2: #0078ff;
+    --accent3: #7c3aed;
+    --green: #16a34a;
+    --amber: #d97706;
+    --red: #dc2626;
+    --text: #e2eaf4;
+    --text2: #7fa8c9;
+    --text3: #3d6480;
+    --glow: 0 0 20px rgba(0,200,255,0.3);
+    --glow2: 0 0 40px rgba(0,120,255,0.2);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; }
+
+  /* ACCESS GATE */
+  #gate {
+    position:fixed; inset:0; background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    z-index:9999; transition:opacity 0.6s ease;
+  }
+  #gate.fade-out { opacity:0; pointer-events:none; }
+  .gate-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:20px; padding:48px 56px; text-align:center;
+    box-shadow:0 0 60px rgba(0,200,255,0.1), 0 0 120px rgba(0,120,255,0.05);
+    max-width:500px; width:90%;
+  }
+  .gate-logo { font-family:'Orbitron',monospace; font-size:28px; font-weight:900; color:var(--accent); letter-spacing:3px; margin-bottom:6px; }
+  .gate-sub { color:var(--text2); font-size:13px; margin-bottom:32px; }
+  .gate-label { font-size:13px; color:var(--text2); margin-bottom:16px; letter-spacing:1px; text-transform:uppercase; }
+  .gate-boxes { display:flex; gap:8px; justify-content:center; margin-bottom:20px; }
+  .gate-box {
+    width:44px; height:54px; border:2px solid var(--border);
+    background:var(--bg2); border-radius:10px; text-align:center;
+    font-size:22px; font-family:'Orbitron',monospace; font-weight:700;
+    color:var(--accent); outline:none; caret-color:var(--accent);
+    transition:border-color 0.2s, box-shadow 0.2s; text-transform:uppercase;
+  }
+  .gate-box:focus { border-color:var(--accent); box-shadow:0 0 15px rgba(0,200,255,0.3); }
+  .gate-box.shake { animation:shake 0.4s ease; border-color:var(--red)!important; box-shadow:0 0 15px rgba(220,38,38,0.4)!important; }
+  .gate-error { color:var(--red); font-size:13px; min-height:20px; margin-bottom:12px; }
+  .gate-lock { color:var(--amber); font-size:13px; min-height:20px; margin-bottom:12px; }
+  .gate-hint { color:var(--text3); font-size:12px; margin-top:16px; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+
+  /* SPLASH */
+  #splash {
+    position:fixed; inset:0; background:var(--bg);
+    display:none; flex-direction:column; align-items:center; justify-content:center;
+    z-index:9998; text-align:center;
+  }
+  #splash.visible { display:flex; }
+  .splash-badge { background:rgba(0,200,255,0.1); border:1px solid rgba(0,200,255,0.3); border-radius:50px; padding:6px 18px; font-size:11px; color:var(--accent); letter-spacing:2px; text-transform:uppercase; margin-bottom:24px; }
+  .splash-title { font-family:'Orbitron',monospace; font-size:clamp(28px,4vw,52px); font-weight:900; color:var(--accent); letter-spacing:2px; line-height:1.1; margin-bottom:16px; text-shadow:var(--glow); }
+  .splash-sub { font-size:16px; color:var(--text2); margin-bottom:8px; }
+  .splash-meta { display:flex; gap:20px; justify-content:center; margin-bottom:40px; flex-wrap:wrap; }
+  .splash-tag { background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:8px 16px; font-size:12px; color:var(--text2); }
+  .splash-btn {
+    background:linear-gradient(135deg,var(--accent2),var(--accent));
+    border:none; border-radius:50px; padding:16px 48px;
+    font-family:'Orbitron',monospace; font-size:16px; font-weight:700;
+    color:#000; cursor:pointer; letter-spacing:2px;
+    box-shadow:0 0 40px rgba(0,200,255,0.4); animation:pulse 2s infinite;
+    transition:transform 0.2s;
+  }
+  .splash-btn:hover { transform:scale(1.05); }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 40px rgba(0,200,255,0.4)} 50%{box-shadow:0 0 60px rgba(0,200,255,0.7)} }
+  .splash-lp { display:flex; gap:12px; margin-top:32px; flex-wrap:wrap; justify-content:center; }
+  .lp-chip { background:rgba(124,58,237,0.15); border:1px solid rgba(124,58,237,0.4); border-radius:20px; padding:5px 14px; font-size:11px; color:#a78bfa; }
+
+  /* MAIN SIM */
+  #sim {
+    display:none; width:100%; height:100vh; overflow:hidden;
+    flex-direction:column; background:var(--bg);
+  }
+  #sim.visible { display:flex; }
+
+  /* TOP BAR */
+  .top-bar {
+    background:var(--bg2); border-bottom:1px solid var(--border);
+    padding:8px 20px; display:flex; align-items:center; gap:16px; flex-shrink:0;
+  }
+  .sim-title { font-family:'Orbitron',monospace; font-size:14px; font-weight:700; color:var(--accent); white-space:nowrap; }
+  .phase-timeline { display:flex; gap:6px; flex:1; justify-content:center; }
+  .phase-dot {
+    display:flex; align-items:center; gap:6px; padding:5px 14px;
+    border-radius:20px; font-size:11px; font-weight:600; border:1px solid var(--border);
+    transition:all 0.4s; white-space:nowrap;
+  }
+  .phase-dot.upcoming { background:var(--bg3); color:var(--text3); }
+  .phase-dot.active { background:rgba(0,200,255,0.15); border-color:var(--accent); color:var(--accent); box-shadow:0 0 15px rgba(0,200,255,0.2); }
+  .phase-dot.complete { background:rgba(22,163,74,0.15); border-color:var(--green); color:var(--green); }
+  .atl-tracker { display:flex; gap:8px; align-items:center; }
+  .atl-chip { background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:3px 10px; font-size:10px; color:var(--text2); }
+  .atl-chip span { color:var(--accent); font-weight:700; }
+  .reset-btn { background:transparent; border:1px solid var(--border); border-radius:8px; padding:5px 12px; color:var(--text2); font-size:11px; cursor:pointer; transition:all 0.2s; }
+  .reset-btn:hover { border-color:var(--red); color:var(--red); }
+
+  /* MAIN LAYOUT */
+  .main-layout {
+    flex:1; display:grid; overflow:hidden;
+    grid-template-columns:280px 1fr 300px;
+    grid-template-rows:1fr;
+    gap:0;
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    background:var(--bg2); border-right:1px solid var(--border);
+    padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:12px;
+  }
+  .panel-title { font-size:10px; text-transform:uppercase; letter-spacing:2px; color:var(--text3); margin-bottom:8px; }
+  .slider-group { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+  .slider-label { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .slider-name { font-size:12px; color:var(--text); font-weight:500; }
+  .slider-val { font-family:'Orbitron',monospace; font-size:14px; color:var(--accent); font-weight:700; }
+  .slider-desc { font-size:10px; color:var(--text2); margin-bottom:6px; }
+  input[type=range] {
+    width:100%; height:4px; appearance:none; background:var(--bg3);
+    border-radius:2px; outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance:none; width:16px; height:16px; border-radius:50%;
+    background:var(--accent); box-shadow:0 0 10px rgba(0,200,255,0.5); cursor:pointer;
+  }
+  .round-focus { background:rgba(0,200,255,0.07); border:1px solid rgba(0,200,255,0.2); border-radius:10px; padding:12px; }
+  .round-focus .focus-q { font-size:12px; color:var(--accent); font-weight:600; margin-bottom:4px; }
+  .round-focus .focus-body { font-size:11px; color:var(--text2); line-height:1.5; }
+  .wytm { background:rgba(124,58,237,0.08); border:1px solid rgba(124,58,237,0.2); border-radius:10px; padding:12px; }
+  .wytm-label { font-size:10px; color:#a78bfa; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px; }
+  .wytm-text { font-size:11px; color:var(--text2); line-height:1.5; }
+  .recap-card { background:rgba(22,163,74,0.07); border:1px solid rgba(22,163,74,0.2); border-radius:10px; padding:12px; }
+  .recap-label { font-size:10px; color:#4ade80; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }
+  .recap-item { font-size:11px; color:var(--text2); padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
+  .hint-card { background:rgba(217,119,6,0.08); border:1px solid rgba(217,119,6,0.25); border-radius:10px; padding:12px; }
+  .hint-label { font-size:10px; color:var(--amber); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px; }
+  .hint-text { font-size:11px; color:var(--text2); line-height:1.5; }
+
+  /* CENTER PANEL */
+  .center-panel { display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  .scene-container { flex:0 0 340px; position:relative; overflow:hidden; background:var(--bg3); border-bottom:1px solid var(--border); }
+  #mainScene { width:100%; height:100%; display:block; }
+  .bottom-center { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+  .metrics-bar { background:var(--bg2); border-bottom:1px solid var(--border); padding:10px 16px; display:flex; gap:12px; flex-wrap:wrap; }
+  .metric-item { display:flex; flex-direction:column; gap:3px; min-width:110px; flex:1; }
+  .metric-name { font-size:9px; text-transform:uppercase; letter-spacing:1px; color:var(--text3); }
+  .metric-bar-wrap { height:8px; background:var(--bg3); border-radius:4px; overflow:hidden; }
+  .metric-bar { height:100%; border-radius:4px; transition:width 0.8s ease, background 0.5s ease; }
+  .metric-val { font-family:'Orbitron',monospace; font-size:11px; color:var(--text2); }
+
+  /* PREDICTION + ADVANCE */
+  .prediction-zone { background:var(--bg2); border-bottom:1px solid var(--border); padding:12px 16px; }
+  .pred-label { font-size:11px; color:var(--text2); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+  .pred-required { color:var(--red); font-size:10px; animation:blink 1s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .pred-options { display:flex; gap:8px; flex-wrap:wrap; }
+  .pred-btn {
+    padding:8px 16px; border-radius:20px; border:1px solid var(--border);
+    background:var(--card); font-size:12px; cursor:pointer; transition:all 0.2s;
+    color:var(--text); white-space:nowrap;
+  }
+  .pred-btn:hover { border-color:var(--accent); }
+  .pred-btn.selected { border-color:var(--accent); background:rgba(0,200,255,0.15); color:var(--accent); }
+  .advance-zone { padding:10px 16px; background:var(--bg2); display:flex; align-items:center; gap:12px; }
+  .advance-btn {
+    background:linear-gradient(135deg,var(--accent2),var(--accent)); border:none;
+    border-radius:8px; padding:10px 28px; font-family:'Orbitron',monospace;
+    font-size:13px; font-weight:700; color:#000; cursor:pointer; letter-spacing:1px;
+    transition:all 0.2s; box-shadow:0 0 20px rgba(0,200,255,0.3);
+  }
+  .advance-btn:disabled { background:#1e3a52; color:var(--text3); cursor:not-allowed; box-shadow:none; }
+  .advance-btn:not(:disabled):hover { transform:scale(1.03); box-shadow:0 0 30px rgba(0,200,255,0.5); }
+  .guiding-q { font-size:11px; color:var(--text2); font-style:italic; flex:1; }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    background:var(--bg2); border-left:1px solid var(--border);
+    padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:12px;
+  }
+  .chart-box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+  #metricsChart { width:100%; height:160px; display:block; }
+  .rw-echo { background:rgba(0,200,255,0.05); border:1px solid rgba(0,200,255,0.15); border-radius:10px; padding:12px; }
+  .rw-label { font-size:10px; color:var(--accent); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; display:flex; align-items:center; gap:6px; }
+  .rw-text { font-size:11px; color:var(--text2); line-height:1.6; }
+  .advisors { display:flex; flex-direction:column; gap:6px; }
+  .advisor-chip {
+    display:flex; align-items:center; gap:8px;
+    background:var(--card); border:1px solid var(--border);
+    border-radius:10px; padding:8px 10px; cursor:pointer; position:relative;
+    transition:all 0.2s;
+  }
+  .advisor-chip:hover { border-color:var(--accent); }
+  .advisor-avatar { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+  .advisor-name { font-size:11px; font-weight:600; color:var(--text); }
+  .advisor-role { font-size:10px; color:var(--text3); }
+  .advisor-tooltip {
+    display:none; position:absolute; right:0; bottom:calc(100% + 8px);
+    background:var(--card2); border:1px solid var(--border); border-radius:10px;
+    padding:10px; width:200px; font-size:11px; color:var(--text2); line-height:1.5;
+    z-index:100; box-shadow:0 0 20px rgba(0,0,0,0.5);
+  }
+  .advisor-chip:hover .advisor-tooltip { display:block; }
+  .formula-box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+  .formula-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.04); }
+  .formula-name { font-size:10px; color:var(--text3); }
+  .formula-val { font-family:'Space Mono',monospace; font-size:12px; color:var(--accent); }
+
+  /* MODAL */
+  #resultModal {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8);
+    z-index:500; align-items:center; justify-content:center; padding:20px;
+  }
+  #resultModal.visible { display:flex; }
+  .modal-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:20px; padding:28px; max-width:620px; width:100%;
+    max-height:90vh; overflow-y:auto;
+    box-shadow:0 0 60px rgba(0,200,255,0.2);
+  }
+  .modal-title { font-family:'Orbitron',monospace; font-size:18px; color:var(--accent); margin-bottom:16px; }
+  .outcome-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+  .outcome-item { background:var(--bg3); border-radius:10px; padding:10px; }
+  .outcome-metric { font-size:11px; color:var(--text3); margin-bottom:4px; }
+  .outcome-val { font-size:18px; font-weight:700; display:flex; align-items:center; gap:6px; }
+  .up { color:var(--green); } .down { color:var(--red); } .same { color:var(--amber); }
+  .chain-box { background:var(--bg3); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .chain-title { font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:10px; }
+  .chain { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .chain-node { background:rgba(0,200,255,0.1); border:1px solid rgba(0,200,255,0.2); border-radius:8px; padding:6px 10px; font-size:11px; color:var(--text); }
+  .chain-arrow { color:var(--accent); font-size:16px; }
+  .ib-prompt { background:rgba(124,58,237,0.1); border:1px solid rgba(124,58,237,0.2); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .ib-prompt-label { font-size:10px; color:#a78bfa; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px; }
+  .ib-prompt-text { font-size:12px; color:var(--text); }
+  .event-banner { background:rgba(217,119,6,0.1); border:1px solid rgba(217,119,6,0.3); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .event-title { font-size:12px; color:var(--amber); font-weight:600; margin-bottom:4px; }
+  .event-text { font-size:11px; color:var(--text2); }
+  .modal-close { background:linear-gradient(135deg,var(--accent2),var(--accent)); border:none; border-radius:8px; padding:10px 24px; font-family:'Orbitron',monospace; font-size:12px; font-weight:700; color:#000; cursor:pointer; margin-top:12px; }
+
+  /* REFLECTION */
+  #reflectionPanel {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9);
+    z-index:600; align-items:center; justify-content:center; padding:20px; overflow-y:auto;
+  }
+  #reflectionPanel.visible { display:flex; }
+  .refl-card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:32px; max-width:680px; width:100%; }
+  .refl-title { font-family:'Orbitron',monospace; font-size:22px; color:var(--accent); margin-bottom:8px; }
+  .refl-sub { font-size:13px; color:var(--text2); margin-bottom:24px; }
+  .refl-q { background:var(--bg3); border-radius:10px; padding:14px; margin-bottom:10px; }
+  .refl-num { font-family:'Orbitron',monospace; font-size:11px; color:var(--accent); margin-bottom:4px; }
+  .refl-text { font-size:13px; color:var(--text); line-height:1.6; }
+  .refl-close { background:linear-gradient(135deg,var(--accent2),var(--accent)); border:none; border-radius:8px; padding:12px 28px; font-family:'Orbitron',monospace; font-size:13px; font-weight:700; color:#000; cursor:pointer; margin-top:16px; }
+
+  /* TOAST */
+  #toastContainer { position:fixed; top:20px; right:20px; z-index:700; display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+  .toast {
+    background:var(--card2); border:1px solid var(--border); border-radius:10px;
+    padding:10px 16px; font-size:12px; color:var(--text); max-width:280px;
+    transform:translateX(320px); transition:transform 0.3s ease; pointer-events:none;
+    box-shadow:0 0 20px rgba(0,0,0,0.5);
+  }
+  .toast.show { transform:translateX(0); }
+  .toast.accent { border-color:var(--accent); }
+  .toast.warn { border-color:var(--amber); }
+  .toast.danger { border-color:var(--red); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+  /* FORMULA TRIG */
+  .trig-display { font-family:'Space Mono',monospace; font-size:11px; color:#4ade80; background:rgba(22,163,74,0.08); border:1px solid rgba(22,163,74,0.2); border-radius:8px; padding:8px; margin-top:6px; }
+</style>
+</head>
+<body>
+
+<!-- ACCESS GATE -->
+<div id="gate">
+  <div class="gate-card">
+    <div class="gate-logo">GEOSURVEYOR</div>
+    <div class="gate-sub">IB MYP Grade 9 · Geometry Simulation · Assessment Access</div>
+    <div class="gate-label">Enter access code</div>
+    <div class="gate-boxes" id="gateBoxes">
+      <input class="gate-box" maxlength="1" data-idx="0">
+      <input class="gate-box" maxlength="1" data-idx="1">
+      <input class="gate-box" maxlength="1" data-idx="2">
+      <input class="gate-box" maxlength="1" data-idx="3">
+      <input class="gate-box" maxlength="1" data-idx="4">
+      <input class="gate-box" maxlength="1" data-idx="5">
+    </div>
+    <div class="gate-error" id="gateError"></div>
+    <div class="gate-lock" id="gateLock"></div>
+    <div class="gate-hint">🔐 Enter the code provided by your teacher</div>
+  </div>
+</div>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-badge">IB MYP Mathematics · Grade 9</div>
+  <div class="splash-title">GEOSURVEYOR</div>
+  <div style="font-family:'Space Mono',monospace; font-size:13px; color:var(--text3); margin-bottom:12px; letter-spacing:2px;">GEOMETRY · SPATIAL REASONING · TRIGONOMETRY</div>
+  <div class="splash-sub">Similarity · Trigonometry · Coordinate Geometry</div>
+  <div class="splash-meta">
+    <div class="splash-tag">🔑 Key Concept: Relationships</div>
+    <div class="splash-tag">📐 5 Rounds</div>
+    <div class="splash-tag">⚙️ 4 Variables</div>
+    <div class="splash-tag">🏗️ Construction Site Context</div>
+  </div>
+  <button class="splash-btn" onclick="startSim()">LAUNCH SIMULATION</button>
+  <div class="splash-lp">
+    <div class="lp-chip">🧠 Thinkers</div>
+    <div class="lp-chip">🔍 Inquirers</div>
+    <div class="lp-chip">💬 Communicators</div>
+    <div class="lp-chip">📊 ATL: Thinking</div>
+    <div class="lp-chip">📢 ATL: Communication</div>
+  </div>
+</div>
+
+<!-- MAIN SIM -->
+<div id="sim">
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="sim-title">GEOSURVEYOR</div>
+    <div class="phase-timeline" id="phaseTimeline"></div>
+    <div class="atl-tracker">
+      <div class="atl-chip">Thinking: <span id="atlThink">0</span></div>
+      <div class="atl-chip">Comm: <span id="atlComm">0</span></div>
+      <div class="atl-chip" id="hintChip" style="display:none">💡 Hint Active</div>
+    </div>
+    <button class="reset-btn" onclick="resetSim()">↺ Reset</button>
+  </div>
+
+  <!-- MAIN LAYOUT -->
+  <div class="main-layout">
+    <!-- LEFT -->
+    <div class="left-panel" id="leftPanel">
+      <div>
+        <div class="panel-title">📐 Variables — Construction Site</div>
+        <div id="slidersArea"></div>
+      </div>
+      <div id="roundFocusCard"></div>
+      <div id="whyMatters"></div>
+      <div id="recapCard"></div>
+      <div id="hintCard"></div>
+    </div>
+
+    <!-- CENTER -->
+    <div class="center-panel">
+      <div class="scene-container">
+        <svg id="mainScene" viewBox="0 0 760 330" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="bottom-center">
+        <div class="metrics-bar" id="metricsBar"></div>
+        <div class="prediction-zone">
+          <div class="pred-label">
+            🎯 Lock your prediction for this round
+            <span class="pred-required" id="predRequired">— SELECT BEFORE ADVANCING</span>
+          </div>
+          <div class="pred-options" id="predOptions">
+            <button class="pred-btn" data-val="thriving" onclick="selectPred(this)">🌱 Thriving</button>
+            <button class="pred-btn" data-val="stable" onclick="selectPred(this)">⚖️ Stable</button>
+            <button class="pred-btn" data-val="stressed" onclick="selectPred(this)">⚠️ Resources Stressed</button>
+            <button class="pred-btn" data-val="crisis" onclick="selectPred(this)">🔴 Crisis</button>
+          </div>
+        </div>
+        <div class="advance-zone">
+          <button class="advance-btn" id="advanceBtn" disabled onclick="advanceRound()">ADVANCE →</button>
+          <div class="guiding-q" id="guidingQ">Set your variables and lock in your prediction to advance.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right-panel">
+      <div class="panel-title">📊 Metrics Over Time</div>
+      <div class="chart-box">
+        <canvas id="metricsChart" width="268" height="160"></canvas>
+      </div>
+      <div class="panel-title">🌐 Real-World Echo</div>
+      <div class="rw-echo" id="rwEcho">
+        <div class="rw-label">🛰️ Connection</div>
+        <div class="rw-text" id="rwText">Complete a round to reveal a real-world connection.</div>
+      </div>
+      <div class="panel-title">👥 Advisors</div>
+      <div class="advisors" id="advisors"></div>
+      <div class="panel-title">🔢 Live Formulas</div>
+      <div class="formula-box" id="formulaBox"></div>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT MODAL -->
+<div id="resultModal">
+  <div class="modal-card">
+    <div class="modal-title" id="modalTitle">Round Result</div>
+    <div id="modalEvent"></div>
+    <div class="outcome-grid" id="outcomeGrid"></div>
+    <div class="chain-box">
+      <div class="chain-title">Cause → Effect Chain</div>
+      <div class="chain" id="chainDisplay"></div>
+    </div>
+    <div class="ib-prompt">
+      <div class="ib-prompt-label">🎓 IB Thinking Prompt</div>
+      <div class="ib-prompt-text" id="ibPromptText"></div>
+    </div>
+    <div class="rw-echo">
+      <div class="rw-label">🌐 Real-World Echo</div>
+      <div class="rw-text" id="modalRwText"></div>
+    </div>
+    <div style="font-size:11px; color:var(--text3); margin-top:10px;" id="connectsTo"></div>
+    <button class="modal-close" id="modalCloseBtn" onclick="closeModal()">CONTINUE →</button>
+  </div>
+</div>
+
+<!-- REFLECTION PANEL -->
+<div id="reflectionPanel">
+  <div class="refl-card">
+    <div class="refl-title">IB Reflection</div>
+    <div class="refl-sub">Simulation complete — respond to these discussion questions in your journal.</div>
+    <div class="refl-q"><div class="refl-num">Q1</div><div class="refl-text">What does "relationships" mean in this simulation context? Give a real-world example from what you observed.</div></div>
+    <div class="refl-q"><div class="refl-num">Q2</div><div class="refl-text">Which single decision had the most unexpected consequence — and why were you surprised?</div></div>
+    <div class="refl-q"><div class="refl-num">Q3</div><div class="refl-text">How would someone from a different cultural or economic background approach these decisions differently?</div></div>
+    <div class="refl-q"><div class="refl-num">Q4</div><div class="refl-text">What would you change if you ran the simulation again? Use specific evidence from your results.</div></div>
+    <div class="refl-q"><div class="refl-num">Q5</div><div class="refl-text">How does this simulation connect to a current global issue you know about outside school?</div></div>
+    <div class="refl-q"><div class="refl-num">Q6</div><div class="refl-text">Which IB Learner Profile attribute did your decision-making best reflect: Thinkers, Inquirers, or Communicators? Justify with specific evidence from your rounds.</div></div>
+    <button class="refl-close" onclick="document.getElementById('reflectionPanel').classList.remove('visible')">CLOSE</button>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toastContainer"></div>
+
+<script>
+// ============ ACCESS GATE ============
+const ACCESS_CODE = 'FRFGVH';
+let failCount = 0, locked = false, lockTimer = null;
+const gateBoxes = document.querySelectorAll('.gate-box');
+
+gateBoxes.forEach((box, i) => {
+  box.addEventListener('keydown', e => {
+    if (locked) return;
+    if (e.key === 'Backspace') {
+      box.value = '';
+      if (i > 0) gateBoxes[i-1].focus();
+      return;
+    }
+  });
+  box.addEventListener('input', e => {
+    if (locked) return;
+    const v = box.value.replace(/\s/g,'');
+    box.value = v.slice(-1).toUpperCase();
+    if (box.value && i < gateBoxes.length - 1) gateBoxes[i+1].focus();
+    if (i === gateBoxes.length - 1 && box.value) validateGate();
+  });
+  box.addEventListener('paste', e => {
+    e.preventDefault();
+    const paste = (e.clipboardData.getData('text')||'').replace(/\s/g,'').toUpperCase();
+    paste.split('').forEach((c,j) => { if(gateBoxes[j]) gateBoxes[j].value = c; });
+    validateGate();
+  });
+});
+
+function validateGate() {
+  if (locked) return;
+  const entered = Array.from(gateBoxes).map(b=>b.value).join('').toUpperCase().replace(/\s/g,'');
+  if (entered.length < ACCESS_CODE.length) return;
+  if (entered === ACCESS_CODE) {
+    document.getElementById('gateError').textContent = '';
+    document.getElementById('gate').classList.add('fade-out');
+    setTimeout(() => {
+      document.getElementById('gate').style.display = 'none';
+      document.getElementById('splash').classList.add('visible');
+    }, 600);
+  } else {
+    failCount++;
+    gateBoxes.forEach(b => { b.value=''; b.classList.add('shake'); });
+    document.getElementById('gateError').textContent = 'Incorrect code — please try again';
+    setTimeout(() => gateBoxes.forEach(b => b.classList.remove('shake')), 500);
+    gateBoxes[0].focus();
+    if (failCount >= 3) {
+      locked = true;
+      let t = 10;
+      document.getElementById('gateLock').textContent = `Locked for ${t}s`;
+      lockTimer = setInterval(() => {
+        t--;
+        if (t <= 0) {
+          clearInterval(lockTimer);
+          locked = false; failCount = 0;
+          document.getElementById('gateLock').textContent = '';
+          document.getElementById('gateError').textContent = '';
+        } else {
+          document.getElementById('gateLock').textContent = `Locked for ${t}s`;
+        }
+      }, 1000);
+    }
+  }
+}
+setTimeout(() => gateBoxes[0].focus(), 100);
+
+// ============ SIMULATION DATA ============
+const SLIDERS = [
+  { id:'angleElev', label:'Angle of Elevation', min:0, max:4, desc: ['0°','22°','45°','67°','89°'], desc2:'Controls how steep the line of sight to the top of the building.' },
+  { id:'distBase', label:'Distance from Base', min:0, max:4, desc:['1m','25m','50m','75m','100m'], desc2:'How far the surveyor stands from the building base.' },
+  { id:'simRatio', label:'Triangle Similarity Ratio', min:0, max:4, desc:['1:1','1:2','1:3','1:4','1:5'], desc2:'Scale ratio between reference triangle and building triangle.' },
+  { id:'coordPlane', label:'Coordinate Precision', min:0, max:4, desc:['Integer','Easy Decimal','Moderate','Complex','High Precision'], desc2:'Precision of coordinate input for distance/midpoint/gradient.' }
+];
+
+const ROUNDS = [
+  {
+    title:'Round 1: Angle & Height',
+    focus:'How does the angle of elevation affect the calculated building height?',
+    why:'Angle is the primary variable in trigonometric height measurement. Engineers worldwide use this principle.',
+    guiding:'Before advancing: If you double the angle, what happens to tan(θ) and the calculated height?',
+    ibPrompt:'How does the relationship between angle and opposite side represent the key concept of "Relationships" in mathematics?',
+    rw:'🏗️ Architecture: The Burj Khalifa (828m) required trigonometric angle calculations at every floor to ensure vertical precision. An error of 0.1° at ground level becomes metres of deviation at the top.',
+    chain:['Angle increases','tan(θ) increases rapidly','Height = distance × tan(θ) grows','Building appears taller on screen'],
+    connectsTo:'GPS triangulation: three satellite distances finding your position — 3D coordinate geometry'
+  },
+  {
+    title:'Round 2: Distance & Accuracy',
+    focus:'How does the surveyor\'s distance from the building affect measurement accuracy?',
+    why:'In real surveying, standing too close or too far introduces parallax error and angle measurement difficulty.',
+    guiding:'If the angle is fixed at 45°, does changing distance change the HEIGHT or the CALCULATION? Think carefully.',
+    ibPrompt:'What patterns emerge when you fix one variable and vary another? How does this connect to the concept of "Form" in IB mathematics?',
+    rw:'🌍 Eratosthenes (240 BC): Measured Earth\'s circumference using shadow angles in Alexandria and Syene — 800km apart. Distance was the variable; angle was the constant. He calculated 40,250km — only 2% off the modern value.',
+    chain:['Distance from base increases','Base of triangle grows','Height = tan(θ) × distance scales up','Accuracy depends on angle precision'],
+    connectsTo:'GPS triangulation: three satellite distances finding your position — 3D coordinate geometry'
+  },
+  {
+    title:'Round 3: Triangle Similarity',
+    focus:'How can a small reference triangle predict the height of a much larger structure?',
+    why:'Scale models and similarity ratios allow engineers to test buildings before they are built at full size.',
+    guiding:'If a model triangle has height 3cm and the ratio is 1:200, what is the real building height?',
+    ibPrompt:'How does the concept of "Representation" apply when we use a small triangle to represent a large building? What assumptions are we making?',
+    rw:'📐 Surveying: Modern theodolites use the same angular principle as ancient Egyptian rope-stretchers. Similarity ratios meant a small measured triangle could predict the pyramid height — confirmed in the Rhind Papyrus (1650 BC).',
+    chain:['Similarity ratio increases','Reference triangle is scaled up','Proportional sides give building height','Error compounds if ratio is imprecise'],
+    connectsTo:'GPS triangulation: three satellite distances finding your position — 3D coordinate geometry'
+  },
+  {
+    title:'Round 4: Coordinate Geometry',
+    focus:'How do coordinate precision and the distance formula interact on the construction grid?',
+    why:'Every GPS coordinate, building blueprint and drone flight path relies on coordinate geometry working precisely.',
+    guiding:'How does increasing decimal precision change your distance formula result? Is this always better?',
+    ibPrompt:'How does "Representation" change when we move from a physical building to a coordinate plane? What is gained and what is lost?',
+    rw:'🛰️ GPS Triangulation: Your phone uses three satellite distances to find your exact position. Each satellite sends its coordinates; your device solves three simultaneous distance equations — pure 3D coordinate geometry. Accuracy depends on decimal precision of coordinates.',
+    chain:['Coordinate precision increases','Distance formula result refines','Midpoint and gradient also update','Construction precision improves'],
+    connectsTo:'GPS triangulation: three satellite distances finding your position — 3D coordinate geometry'
+  },
+  {
+    title:'Round 5: Full Synthesis',
+    focus:'How do ALL four variables interact to optimise the accuracy of your height measurement?',
+    why:'Real construction projects must balance all variables simultaneously. One weak input corrupts the whole calculation.',
+    guiding:'Which combination of your 4 variables gives the highest trigonometric accuracy AND coordinate precision together?',
+    ibPrompt:'Which variables had the most interdependent relationship? How does this connect to the IB key concept of "Relationships"?',
+    rw:'🔭 Modern Surveying: A theodolite digitally measures both horizontal and vertical angles, applies trigonometry, coordinates all points via GPS, and uses similarity ratios to verify large-scale measurements against reference benchmarks — all five concepts in this simulation, simultaneously.',
+    chain:['All variables optimised together','Trigonometric ratio maximised','Similarity confirms calculation','Coordinate geometry validates result'],
+    connectsTo:'GPS triangulation: three satellite distances finding your position — 3D coordinate geometry'
+  }
+];
+
+const EVENTS = [
+  { round:2, title:'⚡ Weather Event: Wind Disturbance', text:'A gust of wind moved the theodolite 2° off centre. If your angle precision was low, this causes significant height error. High angle precision absorbs the impact.', penalise:'thriving', boost:'stressed' },
+  { round:3, title:'📏 Equipment Upgrade', text:'A modern laser rangefinder is provided, improving distance measurement by 15%. Students who had high distance values benefit most.', penalise:null, boost:'stable' },
+  { round:5, title:'🏗️ Inspection Challenge', text:'A structural inspector arrives and demands full coordinate documentation. Students with high coordinate precision pass immediately. Others must recalculate.', penalise:'crisis', boost:'thriving' }
+];
+
+const ADVISORS = [
+  { emoji:'👷', name:'Site Engineer', role:'Trigonometry', tip:'Remember: tan(θ) = opposite ÷ adjacent. Height is always the opposite side when you measure from the ground.' },
+  { emoji:'📐', name:'Geometer', role:'Similarity', tip:'Check your ratios! If triangle A has sides 3,4,5 and ratio is 1:10, triangle B has sides 30,40,50. Corresponding angles are always equal.' },
+  { emoji:'🛰️', name:'GPS Analyst', role:'Coordinate Geometry', tip:'Distance formula: √[(x₂-x₁)²+(y₂-y₁)²]. Midpoint: ((x₁+x₂)/2, (y₁+y₂)/2). Gradient: (y₂-y₁)/(x₂-x₁).' },
+  { emoji:'📊', name:'Data Scientist', role:'Accuracy', tip:'Trigonometric accuracy depends on both angle AND distance. A precise angle with a rough distance still gives poor results.' }
+];
+
+const RECAPS = [
+  '',
+  'Round 1 showed: angle of elevation directly controls calculated height via tan(θ).',
+  'Round 2 showed: distance scales the height linearly — angle and distance multiply together.',
+  'Round 3 showed: similarity ratios allow small reference triangles to predict real building heights.',
+  'Round 4 showed: coordinate precision refines distance, midpoint and gradient calculations.'
+];
+
+const HINTS = [
+  'Hint: tan(θ) grows very quickly above 60°. Try angles in the 30°–60° range for most predictable results.',
+  'Hint: Height = distance × tan(angle). Both must be large for maximum height calculation.',
+  'Hint: Larger similarity ratios mean bigger scale differences — but also bigger errors if your reference is wrong.',
+  'Hint: Decimal coordinates give more precise distance formula results. Try comparing integer vs decimal.',
+  'Hint: The most accurate setup uses angle ~45°, maximum distance, similarity ratio 1:3, and decimal coordinates.'
+];
+
+// ============ STATE ============
+let state = { round:0, sliders:{angleElev:2, distBase:2, simRatio:2, coordPlane:2}, prediction:null, history:[], atlThink:0, atlComm:0, wrongPredCount:0, complete:false };
+let metrics = { buildingHeight:50, trigAccuracy:50, similarityRatio:50, distFormula:50, coordPrecision:50 };
+let metricsHistory = [];
+let chartCtx = null;
+
+function computeMetrics() {
+  const a = state.sliders.angleElev;
+  const d = state.sliders.distBase;
+  const s = state.sliders.simRatio;
+  const c = state.sliders.coordPlane;
+  const angleDegs = [0,22,45,67,89][a];
+  const dist = [1,25,50,75,100][d];
+  const ratio = [1,2,3,4,5][s];
+  const angleRad = angleDegs * Math.PI / 180;
+  const height = Math.round(dist * Math.tan(angleRad));
+  const cappedHeight = Math.min(100, Math.max(0, Math.round((height/50)*50)));
+  const trigAcc = Math.min(100, Math.round(30 + a*12 + d*6));
+  const simRatioMetric = Math.min(100, Math.round(20 + s*18 + a*4));
+  const distForm = Math.min(100, Math.round(25 + c*18 + d*8));
+  const coordPrec = Math.min(100, Math.round(20 + c*20));
+  return { buildingHeight:Math.max(5,cappedHeight), trigAccuracy:Math.max(5,trigAcc), similarityRatio:Math.max(5,simRatioMetric), distFormula:Math.max(5,distForm), coordPrecision:Math.max(5,coordPrec) };
+}
+
+// ============ SLIDER VALUES DISPLAY ============
+function sliderLabel(id, val) {
+  const s = SLIDERS.find(x=>x.id===id);
+  return s ? s.desc[val] : val;
+}
+
+// ============ RENDER LEFT PANEL ============
+function renderSliders() {
+  const area = document.getElementById('slidersArea');
+  area.innerHTML = '';
+  SLIDERS.forEach(sl => {
+    const val = state.sliders[sl.id];
+    const div = document.createElement('div');
+    div.className = 'slider-group';
+    div.innerHTML = `
+      <div class="slider-label">
+        <div class="slider-name">${sl.label}</div>
+        <div class="slider-val">${sl.desc[val]}</div>
+      </div>
+      <div class="slider-desc">${sl.desc2}</div>
+      <input type="range" min="0" max="4" value="${val}" oninput="onSlider('${sl.id}',this.value)">
+    `;
+    area.appendChild(div);
+  });
+  renderFormulaBox();
+  renderScene();
+}
+
+function onSlider(id, val) {
+  state.sliders[id] = parseInt(val);
+  metrics = computeMetrics();
+  renderSliders();
+  renderMetricsBar();
+  state.atlThink++;
+  document.getElementById('atlThink').textContent = state.atlThink;
+  showToast('📐 Variable updated — scene recalculated', 'accent');
+  renderScene();
+}
+
+// ============ RENDER METRICS BAR ============
+function renderMetricsBar() {
+  const bar = document.getElementById('metricsBar');
+  const labels = ['Building Height','Trig Accuracy','Similarity Applied','Dist Formula','Coord Precision'];
+  const keys = ['buildingHeight','trigAccuracy','similarityRatio','distFormula','coordPrecision'];
+  bar.innerHTML = '';
+  keys.forEach((k,i) => {
+    const v = metrics[k];
+    const col = v>60?'#16a34a':v>30?'#d97706':'#dc2626';
+    const warn = v<20 ? ' <span style="animation:blink 1s infinite;color:#dc2626">⚠️</span>' : '';
+    const div = document.createElement('div');
+    div.className = 'metric-item';
+    div.innerHTML = `<div class="metric-name">${labels[i]}${warn}</div>
+      <div class="metric-bar-wrap"><div class="metric-bar" style="width:${v}%;background:${col}"></div></div>
+      <div class="metric-val">${v}</div>`;
+    bar.appendChild(div);
+  });
+}
+
+// ============ RENDER FORMULA BOX ============
+function renderFormulaBox() {
+  const a = state.sliders.angleElev;
+  const d = state.sliders.distBase;
+  const c = state.sliders.coordPlane;
+  const angleDegs = [0,22,45,67,89][a];
+  const dist = [1,25,50,75,100][d];
+  const angleRad = angleDegs * Math.PI / 180;
+  const height = (dist * Math.tan(angleRad)).toFixed(c > 1 ? 2 : 0);
+  const precision = c > 1 ? 2 : 0;
+  const x1 = 0, y1 = 0;
+  const x2 = (dist * 0.6).toFixed(precision);
+  const y2 = (dist * 0.4).toFixed(precision);
+  const distVal = Math.sqrt((x2-x1)**2 + (y2-y1)**2).toFixed(precision);
+  const midX = ((+x1 + +x2)/2).toFixed(precision), midY = ((+y1 + +y2)/2).toFixed(precision);
+  const grad = (x2-x1) !== 0 ? ((y2-y1)/(x2-x1)).toFixed(precision) : '∞';
+  document.getElementById('formulaBox').innerHTML = `
+    <div class="formula-row"><span class="formula-name">tan(${angleDegs}°)</span><span class="formula-val">${Math.tan(angleRad).toFixed(3)}</span></div>
+    <div class="formula-row"><span class="formula-name">Height = ${dist}×tan(θ)</span><span class="formula-val">${height}m</span></div>
+    <div class="formula-row"><span class="formula-name">Distance Formula</span><span class="formula-val">${distVal}</span></div>
+    <div class="formula-row"><span class="formula-name">Midpoint</span><span class="formula-val">(${midX}, ${midY})</span></div>
+    <div class="formula-row"><span class="formula-name">Gradient</span><span class="formula-val">${grad}</span></div>
+    <div class="trig-display">SOH: sin=${Math.sin(angleRad).toFixed(3)} | CAH: cos=${Math.cos(angleRad).toFixed(3)} | TOA: tan=${Math.tan(angleRad).toFixed(3)}</div>
+  `;
+}
+
+// ============ SVG SCENE ============
+function renderScene() {
+  const svg = document.getElementById('mainScene');
+  const a = state.sliders.angleElev;
+  const d = state.sliders.distBase;
+  const s = state.sliders.simRatio;
+  const c = state.sliders.coordPlane;
+  const round = state.round;
+  const angleDegs = [0,22,45,67,89][a];
+  const dist = [1,25,50,75,100][d];
+  const angleRad = angleDegs * Math.PI / 180;
+  const computedHeight = Math.min(200, Math.max(10, dist * Math.tan(angleRad) * 1.8));
+  const ratio = [1,2,3,4,5][s];
+  const skyColor = ['#0a1628','#0d1f38','#0f2244','#071830','#050e1c'][Math.min(round,4)];
+  const buildingColor = ['#1e3a5f','#1a4a7a','#155e95','#0e6eb5','#0080d0'][a];
+  const groundY = 290;
+  const buildingX = 500;
+  const buildingW = 60 + s*10;
+  const buildingH = computedHeight;
+  const buildingTop = groundY - buildingH;
+  const surveyorX = Math.max(80, buildingX - 50 - d*60);
+  const face = metrics.trigAccuracy > 60 ? '😊' : metrics.trigAccuracy > 40 ? '😐' : '😟';
+
+  let svgContent = `
+    <!-- Sky gradient -->
+    <defs>
+      <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${skyColor}"/>
+        <stop offset="100%" stop-color="#0d1520"/>
+      </linearGradient>
+      <linearGradient id="buildGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="${buildingColor}"/>
+        <stop offset="100%" stop-color="#1a4060"/>
+      </linearGradient>
+      <filter id="glow"><feGaussianBlur stdDeviation="3" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <!-- Background -->
+    <rect width="760" height="330" fill="url(#skyGrad)"/>
+    <!-- Ground -->
+    <rect x="0" y="${groundY}" width="760" height="40" fill="#0a1f10"/>
+    <rect x="0" y="${groundY}" width="760" height="3" fill="#16a34a" opacity="0.5"/>
+    <!-- Stars (more visible at higher rounds) -->
+    ${Array.from({length:20+round*5},(_,i)=>`<circle cx="${30+i*33}" cy="${10+Math.sin(i)*40}" r="${Math.random()>0.5?1.5:1}" fill="white" opacity="${0.2+round*0.08}"/>`).join('')}
+    <!-- Building -->
+    <rect x="${buildingX}" y="${buildingTop}" width="${buildingW}" height="${buildingH}" fill="url(#buildGrad)" rx="3"/>
+    <!-- Building windows -->
+    ${Array.from({length:Math.max(1,Math.floor(buildingH/28))},(_,row)=>
+      Array.from({length:3},(_,col)=>`<rect x="${buildingX+8+col*16}" y="${buildingTop+10+row*26}" width="8" height="12" fill="${metrics.trigAccuracy>60?'#00c8ff':'#1a3a5a'}" opacity="0.8" rx="1"/>`)
+    .join('')).join('')}
+    <!-- Building label -->
+    <text x="${buildingX+buildingW/2}" y="${buildingTop-8}" text-anchor="middle" font-size="11" fill="#7fa8c9" font-family="Space Mono">h = ${Math.round(dist*Math.tan(angleRad))}m</text>
+    <!-- Angle arc -->
+    <path d="M${surveyorX} ${groundY} Q${surveyorX+30} ${groundY-20} ${surveyorX+40} ${groundY-30}" stroke="#00c8ff" fill="none" stroke-width="1.5" opacity="0.6"/>
+    <text x="${surveyorX+45}" y="${groundY-15}" font-size="11" fill="#00c8ff" font-family="Space Mono">${angleDegs}°</text>
+    <!-- Line of sight -->
+    <line x1="${surveyorX}" y1="${groundY}" x2="${buildingX}" y2="${buildingTop}" stroke="#00c8ff" stroke-width="1" stroke-dasharray="5,4" opacity="0.7" filter="url(#glow)"/>
+    <!-- Ground distance line -->
+    <line x1="${surveyorX}" y1="${groundY+8}" x2="${buildingX}" y2="${groundY+8}" stroke="#d97706" stroke-width="1.5" opacity="0.7"/>
+    <text x="${(surveyorX+buildingX)/2}" y="${groundY+22}" text-anchor="middle" font-size="10" fill="#d97706" font-family="Space Mono">${dist}m</text>
+    <!-- Surveyor -->
+    <circle cx="${surveyorX}" cy="${groundY-24}" r="12" fill="#1a3a5a" stroke="#00c8ff" stroke-width="1.5"/>
+    <text x="${surveyorX}" y="${groundY-20}" text-anchor="middle" font-size="14">${face}</text>
+    <rect x="${surveyorX-6}" y="${groundY-12}" width="12" height="16" fill="#1a4a7a" rx="2"/>
+    <!-- Theodolite -->
+    <rect x="${surveyorX-3}" y="${groundY-20}" width="6" height="8" fill="#00c8ff" rx="1" opacity="0.8"/>
+    <!-- Similarity triangles panel -->
+    ${renderSimilarityTriangles(s, round)}
+    <!-- Coordinate grid (right side) -->
+    ${renderCoordGrid(c, round)}
+    <!-- Pythagoras squares -->
+    ${renderPythagorasSquares(buildingX, buildingTop, groundY, d)}
+    <!-- Round indicator -->
+    <rect x="8" y="8" width="120" height="28" rx="8" fill="rgba(0,200,255,0.1)" stroke="rgba(0,200,255,0.2)"/>
+    <text x="68" y="26" text-anchor="middle" font-size="11" fill="#00c8ff" font-family="Orbitron" font-weight="700">ROUND ${round+1} / 5</text>
+  `;
+  svg.innerHTML = svgContent;
+}
+
+function renderSimilarityTriangles(s, round) {
+  const ratio = [1,2,3,4,5][s];
+  const baseX = 30, baseY = 240;
+  const t1h = 30, t1w = 25;
+  const t2h = t1h*(ratio*0.5+0.5), t2w = t1w*(ratio*0.5+0.5);
+  return `
+    <rect x="20" y="170" width="130" height="100" rx="8" fill="rgba(0,50,100,0.4)" stroke="rgba(0,200,255,0.15)"/>
+    <text x="85" y="185" text-anchor="middle" font-size="9" fill="#7fa8c9" font-family="Space Mono">SIMILARITY</text>
+    <polygon points="${baseX},${baseY} ${baseX+t1w},${baseY} ${baseX},${baseY-t1h}" fill="none" stroke="#16a34a" stroke-width="1.5"/>
+    <polygon points="${baseX+35},${baseY} ${baseX+35+t2w},${baseY} ${baseX+35},${baseY-t2h}" fill="none" stroke="#00c8ff" stroke-width="1.5"/>
+    <text x="85" y="${baseY+12}" text-anchor="middle" font-size="9" fill="#7fa8c9" font-family="Space Mono">1:${ratio}</text>
+  `;
+}
+
+function renderCoordGrid(c, round) {
+  const gx = 620, gy = 170, gw = 120, gh = 100;
+  const precision = c > 1 ? 1 : 0;
+  const p1x = (10*c*0.3).toFixed(precision), p1y = (8*c*0.3).toFixed(precision);
+  const p2x = (50+c*8).toFixed(precision), p2y = (60+c*5).toFixed(precision);
+  return `
+    <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="8" fill="rgba(0,20,50,0.6)" stroke="rgba(0,200,255,0.15)"/>
+    <text x="${gx+gw/2}" y="${gy+12}" text-anchor="middle" font-size="9" fill="#7fa8c9" font-family="Space Mono">COORD GRID</text>
+    ${Array.from({length:5},(_,i)=>`
+      <line x1="${gx+i*22+14}" y1="${gy+15}" x2="${gx+i*22+14}" y2="${gy+gh-5}" stroke="rgba(0,200,255,0.1)" stroke-width="0.5"/>
+      <line x1="${gx+8}" y1="${gy+i*18+22}" x2="${gx+gw-8}" y2="${gy+i*18+22}" stroke="rgba(0,200,255,0.1)" stroke-width="0.5"/>
+    `).join('')}
+    <circle cx="${gx+20}" cy="${gy+72}" r="3" fill="#00c8ff"/>
+    <circle cx="${gx+90}" cy="${gy+35}" r="3" fill="#d97706"/>
+    <line x1="${gx+20}" y1="${gy+72}" x2="${gx+90}" y2="${gy+35}" stroke="#00c8ff" stroke-width="1" stroke-dasharray="3,2"/>
+    <text x="${gx+8}" y="${gy+86}" font-size="7" fill="#7fa8c9" font-family="Space Mono">(${p1x},${p1y})</text>
+    <text x="${gx+60}" y="${gy+30}" font-size="7" fill="#d97706" font-family="Space Mono">(${p2x},${p2y})</text>
+  `;
+}
+
+function renderPythagorasSquares(bx, bt, gy, d) {
+  const dist = [1,25,50,75,100][d];
+  const base = Math.min(40, dist*0.4);
+  const height = Math.min(50, (gy-bt)*0.2);
+  const hyp = Math.sqrt(base**2+height**2).toFixed(1);
+  const px = bx+80, py = gy-80;
+  return `
+    <rect x="${px}" y="${py}" width="${base}" height="${base}" fill="none" stroke="#16a34a" stroke-width="1" opacity="0.5"/>
+    <rect x="${px}" y="${py-height}" width="${height}" height="${height}" fill="none" stroke="#00c8ff" stroke-width="1" opacity="0.5"/>
+    <text x="${px+base/2}" y="${py+base+12}" text-anchor="middle" font-size="8" fill="#16a34a" font-family="Space Mono">a²</text>
+    <text x="${px+height/2}" y="${py-height-4}" text-anchor="middle" font-size="8" fill="#00c8ff" font-family="Space Mono">b²</text>
+    <text x="${px+base+4}" y="${py-4}" font-size="8" fill="#d97706" font-family="Space Mono">c≈${hyp}</text>
+  `;
+}
+
+// ============ PHASE TIMELINE ============
+function renderTimeline() {
+  const tl = document.getElementById('phaseTimeline');
+  tl.innerHTML = '';
+  ROUNDS.forEach((r,i) => {
+    const div = document.createElement('div');
+    div.className = 'phase-dot ' + (i < state.round ? 'complete' : i === state.round ? 'active' : 'upcoming');
+    div.textContent = (i < state.round ? '✓ ' : '') + `R${i+1}`;
+    tl.appendChild(div);
+  });
+}
+
+// ============ ROUND FOCUS CARD ============
+function renderRoundCards() {
+  const r = ROUNDS[state.round];
+  document.getElementById('roundFocusCard').innerHTML = `<div class="round-focus"><div class="focus-q">🎯 ${r.title}</div><div class="focus-body">${r.focus}</div></div>`;
+  document.getElementById('whyMatters').innerHTML = `<div class="wytm"><div class="wytm-label">💡 Why This Matters</div><div class="wytm-text">${r.why}</div></div>`;
+  document.getElementById('guidingQ').textContent = r.guiding;
+  if (state.round > 0 && RECAPS[state.round]) {
+    document.getElementById('recapCard').innerHTML = `<div class="recap-card"><div class="recap-label">📚 What You've Learned So Far</div>${RECAPS.slice(1,state.round+1).map(x=>`<div class="recap-item">• ${x}</div>`).join('')}</div>`;
+  } else {
+    document.getElementById('recapCard').innerHTML = '';
+  }
+  if (state.wrongPredCount >= 2) {
+    document.getElementById('hintCard').innerHTML = `<div class="hint-card"><div class="hint-label">💡 Hint (Triggered)</div><div class="hint-text">${HINTS[state.round]}</div></div>`;
+    document.getElementById('hintChip').style.display = '';
+  } else {
+    document.getElementById('hintCard').innerHTML = '';
+    document.getElementById('hintChip').style.display = 'none';
+  }
+}
+
+// ============ REAL WORLD ECHO ============
+function renderRwEcho() {
+  const r = ROUNDS[state.round];
+  document.getElementById('rwText').textContent = r.rw;
+}
+
+// ============ ADVISORS ============
+function renderAdvisors() {
+  const area = document.getElementById('advisors');
+  area.innerHTML = '';
+  ADVISORS.forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'advisor-chip';
+    div.innerHTML = `<div class="advisor-avatar" style="background:rgba(0,200,255,0.1)">${a.emoji}</div>
+      <div><div class="advisor-name">${a.name}</div><div class="advisor-role">${a.role}</div></div>
+      <div class="advisor-tooltip">${a.tip}</div>`;
+    area.appendChild(div);
+  });
+}
+
+// ============ PREDICTION ============
+function selectPred(btn) {
+  document.querySelectorAll('.pred-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  state.prediction = btn.dataset.val;
+  document.getElementById('advanceBtn').disabled = false;
+  document.getElementById('predRequired').style.display = 'none';
+  state.atlComm++;
+  document.getElementById('atlComm').textContent = state.atlComm;
+  showToast(`Prediction locked: ${btn.textContent}`, 'accent');
+}
+
+// ============ ADVANCE ============
+function advanceRound() {
+  if (!state.prediction) return;
+  metrics = computeMetrics();
+  const r = ROUNDS[state.round];
+  // Determine actual outcome
+  const avg = (metrics.buildingHeight + metrics.trigAccuracy + metrics.coordPrecision) / 3;
+  let actual;
+  if (avg > 70) actual = 'thriving';
+  else if (avg > 50) actual = 'stable';
+  else if (avg > 30) actual = 'stressed';
+  else actual = 'crisis';
+
+  // Check prediction accuracy
+  const correct = state.prediction === actual;
+  if (!correct) state.wrongPredCount++;
+  else state.wrongPredCount = Math.max(0, state.wrongPredCount - 1);
+
+  // Check for event
+  const event = EVENTS.find(e => e.round === state.round + 1);
+
+  // Save history
+  const snap = { round:state.round+1, ...metrics, prediction:state.prediction, actual, sliders:{...state.sliders} };
+  state.history.push(snap);
+  metricsHistory.push({...metrics});
+
+  // Show modal
+  showResultModal(r, actual, correct, event, snap);
+
+  state.atlThink += 2;
+  document.getElementById('atlThink').textContent = state.atlThink;
+  renderChart();
+}
+
+// ============ RESULT MODAL ============
+function showResultModal(r, actual, correct, event, snap) {
+  document.getElementById('resultModal').classList.add('visible');
+  document.getElementById('modalTitle').textContent = `${r.title} — Result`;
+  // Event
+  if (event) {
+    document.getElementById('modalEvent').innerHTML = `<div class="event-banner"><div class="event-title">${event.title}</div><div class="event-text">${event.text}</div></div>`;
+  } else {
+    document.getElementById('modalEvent').innerHTML = '';
+  }
+  // Outcome grid
+  const keys = ['buildingHeight','trigAccuracy','similarityRatio','distFormula','coordPrecision'];
+  const labels = ['Building Height','Trig Accuracy','Similarity','Dist Formula','Coord Precision'];
+  const prevSnap = state.history.length > 1 ? state.history[state.history.length-2] : null;
+  document.getElementById('outcomeGrid').innerHTML = keys.map((k,i)=>{
+    const v = snap[k];
+    const prev = prevSnap ? prevSnap[k] : 50;
+    const dir = v > prev ? '▲' : v < prev ? '▼' : '—';
+    const cls = v > prev ? 'up' : v < prev ? 'down' : 'same';
+    return `<div class="outcome-item"><div class="outcome-metric">${labels[i]}</div><div class="outcome-val ${cls}">${dir} ${v} <span style="font-size:12px;color:var(--text3)">(${v>60?'🌱':v>30?'⚖️':'🔴'})</span></div></div>`;
+  }).join('');
+  // Chain
+  document.getElementById('chainDisplay').innerHTML = r.chain.map((c,i,a)=>
+    `<div class="chain-node">${c}</div>${i<a.length-1?'<span class="chain-arrow">→</span>':''}`).join('');
+  // IB prompt
+  document.getElementById('ibPromptText').textContent = r.ibPrompt;
+  // RW echo
+  document.getElementById('modalRwText').textContent = r.rw;
+  document.getElementById('connectsTo').textContent = `🔗 This connects to: ${r.connectsTo}`;
+  // Prediction feedback on button
+  const btn = document.getElementById('modalCloseBtn');
+  if (correct) {
+    btn.textContent = '✓ Correct prediction! CONTINUE →';
+    showToast('✅ Correct prediction!', 'accent');
+  } else {
+    btn.textContent = `Actual: ${actual.toUpperCase()} — CONTINUE →`;
+    showToast(`⚠️ Actual outcome: ${actual}`, 'warn');
+  }
+}
+
+function closeModal() {
+  document.getElementById('resultModal').classList.remove('visible');
+  state.round++;
+  state.prediction = null;
+  document.getElementById('advanceBtn').disabled = true;
+  document.getElementById('predRequired').style.display = '';
+  document.querySelectorAll('.pred-btn').forEach(b=>b.classList.remove('selected'));
+  if (state.round >= 5) {
+    showToast('🎓 Simulation complete! Reflecting now...', 'accent');
+    setTimeout(()=>document.getElementById('reflectionPanel').classList.add('visible'),600);
+    return;
+  }
+  renderTimeline();
+  renderRoundCards();
+  renderRwEcho();
+  renderScene();
+}
+
+// ============ CHART ============
+function renderChart() {
+  const canvas = document.getElementById('metricsChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  // Background
+  ctx.fillStyle = '#0d1520';
+  ctx.fillRect(0,0,W,H);
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 0.5;
+  [20,40,60,80,100].forEach(v => {
+    const y = H - (v/100)*H*0.85 - H*0.05;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.font = '8px Space Mono';
+    ctx.fillText(v,2,y-2);
+  });
+  if (metricsHistory.length < 1) return;
+  const keys = ['buildingHeight','trigAccuracy','similarityRatio','distFormula','coordPrecision'];
+  const colors = ['#00c8ff','#16a34a','#d97706','#7c3aed','#ef4444'];
+  keys.forEach((k,ki) => {
+    const vals = metricsHistory.map(m=>m[k]);
+    ctx.strokeStyle = colors[ki];
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    vals.forEach((v,i) => {
+      const x = (i/(Math.max(vals.length-1,1)))*(W-20)+10;
+      const y = H - (v/100)*H*0.85 - H*0.05;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    // Dot
+    const last = vals[vals.length-1];
+    const lx = ((vals.length-1)/Math.max(vals.length-1,1))*(W-20)+10;
+    const ly = H-(last/100)*H*0.85-H*0.05;
+    ctx.fillStyle = colors[ki];
+    ctx.beginPath(); ctx.arc(lx,ly,3,0,Math.PI*2); ctx.fill();
+  });
+  // Legend
+  const lLabels = ['Height','Trig','Sim','Dist','Coord'];
+  lLabels.forEach((l,i) => {
+    ctx.fillStyle = colors[i];
+    ctx.fillRect(4+i*50, H-12, 8, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.font = '7px Inter';
+    ctx.fillText(l, 14+i*50, H-8);
+  });
+}
+
+// ============ TOAST ============
+function showToast(msg, type='') {
+  const tc = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  tc.appendChild(t);
+  setTimeout(()=>t.classList.add('show'),10);
+  setTimeout(()=>{ t.classList.remove('show'); setTimeout(()=>t.remove(),400); },3000);
+}
+
+// ============ RESET ============
+function resetSim() {
+  state = { round:0, sliders:{angleElev:2, distBase:2, simRatio:2, coordPlane:2}, prediction:null, history:[], atlThink:0, atlComm:0, wrongPredCount:0, complete:false };
+  metrics = { buildingHeight:50, trigAccuracy:50, similarityRatio:50, distFormula:50, coordPrecision:50 };
+  metricsHistory = [];
+  document.getElementById('advanceBtn').disabled = true;
+  document.getElementById('predRequired').style.display = '';
+  document.querySelectorAll('.pred-btn').forEach(b=>b.classList.remove('selected'));
+  document.getElementById('atlThink').textContent = 0;
+  document.getElementById('atlComm').textContent = 0;
+  renderAll();
+  showToast('↺ Simulation reset', 'warn');
+}
+
+// ============ FULL RENDER ============
+function renderAll() {
+  renderTimeline();
+  renderSliders();
+  renderMetricsBar();
+  renderRoundCards();
+  renderRwEcho();
+  renderAdvisors();
+  renderChart();
+}
+
+// ============ START ============
+function startSim() {
+  document.getElementById('splash').classList.remove('visible');
+  document.getElementById('sim').classList.add('visible');
+  renderAll();
+  showToast('🏗️ Simulation launched — Round 1 ready!', 'accent');
+}
+</script>
+</body>
+</html>
